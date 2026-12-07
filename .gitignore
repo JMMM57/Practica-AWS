@@ -1,0 +1,16 @@
+# Credenciales y secretos
+.env
+*.pem
+*.key
+*.csv
+credentials*
+
+# Python y empaquetados temporales
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.zip
+
+# Scripts locales con credenciales del laboratorio
+fase*.sh

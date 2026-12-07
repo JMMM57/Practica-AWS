@@ -1,0 +1,262 @@
+========================================================
+EJECUCION DE PRUEBAS P01 - P11 (2026-12-07 06:13:04 UTC)
+========================================================
+
+--- [P01] Capturista de Org A crea equipo en PostgreSQL y evento en DynamoDB ---
+{"item":{"category":"Redes","code":"RED-P01-001306","created_at":"Mon, 07 Dec 2026 06:13:06 GMT","id":5,"name":"Analizador Fluke P01","org_id":1,"status":"disponible"},"request_id":"d320f812-6bc2-4c8d-b2f9-d5d1d38fc2e5"}
+
+HTTP_CODE:201
+Verificando evento generado en DynamoDB para equipo ID=5:
+{
+  "equipment_id": 5,
+  "events": [
+    {
+      "action": "EQUIPMENT_CREATED",
+      "actor_email": "capturista.redes@lab.local",
+      "created_at": "2026-12-07T06:13:06.448749+00:00",
+      "details": "Alta de RED-P01-001306 - Analizador Fluke P01",
+      "equipment_id": "5",
+      "pk": "ORG#1",
+      "sk": "EQ#5#TS#2026-12-07T06:13:06.448749+00:00#dc5aea"
+    }
+  ],
+  "request_id": "9a47bd31-bc56-4b5a-9333-583215bb2770"
+}
+
+--- [P02] Lector de Org A consulta (200) e intenta modificar (403) ---
+1) Consulta permitida:
+{"item":{"category":"Redes","code":"RED-P01-001306","created_at":"Mon, 07 Dec 2026 06:13:06 GMT","id":5,"name":"Analizador Fluke P01","org_id":1,"status":"disponible"},"request_id":"777e432f-cfa9-4719-940e-b82402140c40"}
+
+HTTP_CODE:200
+2) Intento de modificacion por lector (esperado 403):
+{"error":"Rol 'lector' sin permiso para esta operacion","request_id":"24ed5353-5fee-422f-b1fc-f2c04fbbe435"}
+
+HTTP_CODE:403
+3) Confirmacion de que el registro conservo sus valores originales:
+{
+  "id": 5,
+  "code": "RED-P01-001306",
+  "name": "Analizador Fluke P01",
+  "status": "disponible"
+}
+
+--- [P03] Aislamiento: Usuarios de Org B intentan leer/modificar/ver historial de Org A ---
+1) Capturista de Org B intenta leer equipo 5 de Org A (esperado 404):
+{"error":"Equipo no encontrado en tu organizacion","request_id":"740851a6-c43f-47d4-be43-d120a72d3be6"}
+
+HTTP_CODE:404
+2) Capturista de Org B intenta modificar equipo 5 de Org A (esperado 404):
+{"error":"Equipo no encontrado en tu organizacion","request_id":"67853b46-a232-439c-abcc-bbd6e411b18a"}
+
+HTTP_CODE:404
+3) Admin de Org B intenta leer historial DynamoDB del equipo 5 de Org A (esperado 404):
+{"error":"Equipo no encontrado en tu organizacion","request_id":"4de35faf-7631-4858-9984-dba5b2aa9235"}
+
+HTTP_CODE:404
+
+--- [P04] Ruta protegida sin sesion (401) y entrada invalida/SQLi con sesion (400) ---
+1) Peticion sin sesion a /api/equipment (esperado 401):
+{"error":"Autenticacion requerida","request_id":"0fef875a-d163-4e55-8aab-1c8f12e10482"}
+
+HTTP_CODE:401
+2) Entrada invalida / intento de inyeccion SQL con sesion autorizada (esperado 400):
+{"error":"Codigo invalido (usa 3-40 caracteres alfanumericos o guiones)"}
+
+HTTP_CODE:400
+
+--- [P05] Estático por CloudFront OAC (HTTPS 200) vs acceso anonimo directo S3 (403) ---
+1) Via CloudFront HTTPS:
+HTTP/2 200 
+content-type: text/css
+content-length: 1177
+server: AmazonS3
+date: Mon, 07 Dec 2026 06:13:10 GMT
+last-modified: Mon, 07 Dec 2026 04:35:00 GMT
+2) Acceso directo anonimo a S3 (esperado 403 Forbidden):
+HTTP/1.1 403 Forbidden
+x-amz-request-id: CDDX7CVRQWDXYSX4
+x-amz-id-2: VCJqf1rIejuQTxbhJCxAwNZ9ON5soocfB2WiCp4PT5dhhDfPfFY/3JDGN/+97FsAy0M/PMw5lqiQ1QqxKcznnOa1z+PVhQl9
+Date: Mon, 07 Dec 2026 06:13:09 GMT
+Content-Type: application/xml
+Server: AmazonS3
+Transfer-Encoding: chunked
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>CDDX7CVRQWDXYSX4</RequestId><HostId>VCJqf1rIejuQTxbhJCxAwNZ9ON5soocfB2WiCp4PT5dhhDfPfFY/3JDGN/+97FsAy0M/PMw5lqiQ1QqxKcznnOa1z+PVhQl9</HostId></Error>
+--- [P06] Conexion PostgreSQL desde origen autorizado (EC2 TLS) vs no autorizado (WSL) ---
+1) Desde origen autorizado (EC2) validando TLS verify-full y cifrado en reposo:
+ ssl | version |         cipher         
+-----+---------+------------------------
+ t   | TLSv1.3 | TLS_AES_256_GCM_SHA384
+(1 row)
+
+-----------------------------------------------------------------
+|                      DescribeDBInstances                      |
++-------------------+----------------------+--------------------+
+|   CACertificate   | PubliclyAccessible   | StorageEncrypted   |
++-------------------+----------------------+--------------------+
+|  rds-ca-rsa2048-g1|  False               |  True              |
++-------------------+----------------------+--------------------+
+2) Desde origen NO autorizado (WSL local, limite 5s - esperado fallo/timeout):
+psql: error: connection to server at "saas-lab-db.c5o2e4g4mr7l.us-east-2.rds.amazonaws.com" (172.31.32.7), port 5432 failed: timeout expired
+Resultado esperado: conexion rechazada/bloqueada desde origen no autorizado.
+
+--- [P07] Control DAC (GRANT/REVOKE SELECT) y cuenta de ejecucion sin CREATE TABLE ---
+1) dac_reader antes de GRANT (esperado permission denied):
+ERROR:  permission denied for table dac_test
+2) saas_migrator concede GRANT SELECT:
+GRANT
+3) dac_reader consulta con permiso activo (esperado exito):
+ id |                   note                   |          created_at           
+----+------------------------------------------+-------------------------------
+  1 | Registro de prueba para GRANT/REVOKE DAC | 2026-12-07 04:53:44.606744+00
+(1 row)
+
+4) saas_migrator revoca REVOKE SELECT:
+REVOKE
+5) dac_reader intenta consultar tras REVOKE (esperado permission denied):
+ERROR:  permission denied for table dac_test
+6) Cuenta de ejecucion saas_app intenta CREATE TABLE (esperado permission denied):
+ERROR:  permission denied for schema public
+LINE 1: CREATE TABLE prueba_bloqueada (id int);
+                     ^
+
+--- [P08] Permisos minimos DynamoDB para rol IAM de EC2 (Query OK vs DeleteItem denegado) ---
+1) Query permitido -> items devueltos: 1
+2) DeleteItem denegado como se esperaba -> AccessDeniedException : User: arn:aws:sts::440427555438:assumed-role/ec2-saas-role/i-0caa51bb42f793cb6 is not authorized to perform: dynamodb:DeleteItem on resource: arn:aws:dynamodb:us-east-2:440427555438:table/EquipmentEvents because no identity-based policy allows the dynamodb:DeleteItem action
+---------------------------------------
+|            DescribeTable            |
++------+----------+-------------------+
+|  SSE | Status   |     TableName     |
++------+----------+-------------------+
+|  None|  ACTIVE  |  EquipmentEvents  |
++------+----------+-------------------+
+
+--- [P09] Resumen PaaS Elastic Beanstalk (v1.0 -> v2.0 -> v1.0) ---
+APP_NAME=calculadora-entregas-paas
+ENV_NAME=calculadora-entregas-env
+SOLUTION_STACK=64bit Amazon Linux 2023 v4.14.5 running Python 3.15
+EB_URL=http://calculadora-entregas-env.eba-pmk7ihsi.us-east-2.elasticbeanstalk.com
+EB_INSTANCE_ID=i-041fa87cd5495c2ef
+EB_SG_ID=sg-097c195400915da92
+EB_ALLOWED_IP=187.188.41.218/32
+EB_BUCKET=elasticbeanstalk-us-east-2-440427555438
+V1_HEALTH={"status":"ok"}
+V1_CALC={"distance_km":600.0,"estimated_days":3,"rule":"v1.0: 1 dia base + 1 dia/400km + 1 dia si peso > 20kg","version":"v1.0","weight_kg":25.0}
+V1_INVALID={"error":"La distancia debe estar entre 1 y 5000 km.","version":"v1.0"}
+ (HTTP 400)
+V2_HEALTH={"status":"ok"}
+V2_CALC={"distance_km":600.0,"estimated_cost_mxn":330.0,"estimated_days":4,"express":false,"rule":"v2.0: manejo especial >20kg (+2 dias) + tarifa estimada + opcion expres","version":"v2.0","weight_kg":25.0}
+ROLLBACK_SECONDS=32
+V1_RESTORE_HEALTH={"status":"ok"}
+V1_RESTORE_CALC={"distance_km":600.0,"estimated_days":3,"rule":"v1.0: 1 dia base + 1 dia/400km + 1 dia si peso > 20kg","version":"v1.0","weight_kg":25.0}
+FINAL_HEALTH=Green
+
+--- [P10] Rastreo de solicitud en logs de app + DNS + auditoria CloudTrail ---
+1) Rastreando X-Request-ID=d320f812-6bc2-4c8d-b2f9-d5d1d38fc2e5 en /var/log/saas-app/error.log de EC2:
+2) Verificacion usuario sin privilegios y proceso activo en EC2:
+saasapp     5578 /opt/saas-app/venv/bin/python3 /opt/saas-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile /var/log/saas-app/access.log --error-logfile /var/log/saas-app/error.log app:app
+saasapp     5623 /opt/saas-app/venv/bin/python3 /opt/saas-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile /var/log/saas-app/access.log --error-logfile /var/log/saas-app/error.log app:app
+saasapp     5634 /opt/saas-app/venv/bin/python3 /opt/saas-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile /var/log/saas-app/access.log --error-logfile /var/log/saas-app/error.log app:app
+3) Resolucion DNS de los componentes:
+  3-12-149-24.sslip.io -> 3.12.149.24
+  d2hd275yi48huq.cloudfront.net -> 2600:9000:21d5:de00:d:889e:1880:21,2600:9000:21d5:2c00:d:889e:1880:21,2600:9000:21d5:f600:d:889e:1880:21,2600:9000:21d5:6e00:d:889e:1880:21,2600:9000:21d5:8000:d:889e:1880:21,2600:9000:21d5:3c00:d:889e:1880:21,2600:9000:21d5:dc00:d:889e:1880:21,2600:9000:21d5:3600:d:889e:1880:21
+  calculadora-entregas-env.eba-pmk7ihsi.us-east-2.elasticbeanstalk.com -> 52.15.195.117
+  saas-lab-db.c5o2e4g4mr7l.us-east-2.rds.amazonaws.com -> 172.31.32.7
+4) Eventos recientes de administracion en CloudTrail (us-east-2):
+----------------------------------------------------------------------------------------------------
+|                                           LookupEvents                                           |
++-------------------------------------+-----------------------------+----------+-------------------+
+|               Evento                |            Fecha            | Recurso  |      Usuario      |
++-------------------------------------+-----------------------------+----------+-------------------+
+|  DescribeAddresses                  |  2026-12-07T00:12:25-06:00  |  None    |  elasticbeanstalk |
+|  DescribeInstanceStatus             |  2026-12-07T00:12:19-06:00  |  None    |  AutoScaling      |
+|  DescribeNotificationConfigurations |  2026-12-07T00:11:35-06:00  |  None    |  elasticbeanstalk |
+|  DescribeAutoScalingGroups          |  2026-12-07T00:11:35-06:00  |  None    |  elasticbeanstalk |
+|  DescribeAddresses                  |  2026-12-07T00:11:25-06:00  |  None    |  elasticbeanstalk |
+|  DescribeAutoScalingGroups          |  2026-12-07T00:10:48-06:00  |  None    |  elasticbeanstalk |
++-------------------------------------+-----------------------------+----------+-------------------+
+
+--- [P11] Respaldo privado en S3 y restauracion en base de datos temporal ---
+1) Generando pg_dump desde EC2 por TLS y subiendo al bucket privado saas-backups-440427555438:
+Completed 14.1 KiB/14.1 KiB (39.0 KiB/s) with 1 file(s) remainingupload: ../../../../../../tmp/saasdb_backup_20261207_001323.sql to s3://saas-backups-440427555438/backups/saasdb_backup_20261207_001323.sql
+2) Descargando respaldo desde S3 privado y restaurando en base temporal saasdb_restore_test:
+Completed 14.1 KiB/14.1 KiB (63.6 KiB/s) with 1 file(s) remainingdownload: s3://saas-backups-440427555438/backups/saasdb_backup_20261207_001323.sql to ../../../../../../tmp/restore_download.sql
+DROP DATABASE
+NOTICE:  database "saasdb_restore_test" does not exist, skipping
+CREATE DATABASE
+ set_config 
+------------
+ 
+(1 row)
+
+ setval 
+--------
+      1
+(1 row)
+
+ setval 
+--------
+      5
+(1 row)
+
+ setval 
+--------
+      1
+(1 row)
+
+ setval 
+--------
+      2
+(1 row)
+
+ setval 
+--------
+      6
+(1 row)
+
+3) Comparando registro de muestra (equipo ID=5) entre BD original y BD restaurada:
+  Original (saasdb):
+ id | org_id |      code      |         name         |   status   
+----+--------+----------------+----------------------+------------
+  5 |      1 | RED-P01-001306 | Analizador Fluke P01 | disponible
+(1 row)
+
+  Restaurada (saasdb_restore_test):
+ id | org_id |      code      |         name         |   status   
+----+--------+----------------+----------------------+------------
+  5 |      1 | RED-P01-001306 | Analizador Fluke P01 | disponible
+(1 row)
+
+4) Eliminando base de datos temporal saasdb_restore_test:
+DROP DATABASE
+
+--- [Extra 3.1] Indicador de disponibilidad (/health) y limite de solicitudes (429) ---
+Disponibilidad medida en laboratorio (/health): 10/10 respuestas HTTP 200 (100%)
+Probando rate limit en /api/login (limite 10/min - enviando rafaga hasta obtener 429):
+  req#1=401  req#2=401  req#3=401  req#4=401  req#5=401  req#6=401  req#7=401  req#8=401  req#9=401  req#10=401  req#11=401  req#12=401
+========================================================
+TODAS LAS PRUEBAS GUARDADAS EN evidencias/resultados_p01_p11.txt
+========================================================
+=== [P10-A] Rastreo de X-Request-ID en logs del servicio saas-app ===
+Dec 07 06:13:06 ip-172-31-10-166 gunicorn[5623]: 2026-12-07 06:13:06,501 INFO request_id=d320f812-6bc2-4c8d-b2f9-d5d1d38fc2e5 method=POST path=/api/equipment status=201 ip=187.188.41.218 user=2 org=1 role=capturista
+
+=== [P10-B] Cambios de configuracion reales registrados en CloudTrail ===
+--------------------------------------------------------------------------------------------------------------------------------------------
+|                                                               LookupEvents                                                               |
++-------------------------------+----------------------------+---------------------------------------------------------------+-------------+
+|            Evento             |           Fecha            |                            Recurso                            |   Usuario   |
++-------------------------------+----------------------------+---------------------------------------------------------------+-------------+
+|  ResumeProcesses              |  2026-12-07T00:08:48-06:00 |  awseb-e-sqda3ejpxi-stack-AWSEBAutoScalingGroup-BhspN39orrFb  |  admin-lab  |
+|  SuspendProcesses             |  2026-12-07T00:08:33-06:00 |  awseb-e-sqda3ejpxi-stack-AWSEBAutoScalingGroup-BhspN39orrFb  |  admin-lab  |
+|  UpdateEnvironment            |  2026-12-07T00:08:30-06:00 |  None                                                         |  admin-lab  |
+|  ResumeProcesses              |  2026-12-07T00:08:17-06:00 |  awseb-e-sqda3ejpxi-stack-AWSEBAutoScalingGroup-BhspN39orrFb  |  admin-lab  |
+|  SuspendProcesses             |  2026-12-07T00:08:02-06:00 |  awseb-e-sqda3ejpxi-stack-AWSEBAutoScalingGroup-BhspN39orrFb  |  admin-lab  |
+|  UpdateEnvironment            |  2026-12-07T00:07:58-06:00 |  None                                                         |  admin-lab  |
+|  AuthorizeSecurityGroupIngress|  2026-12-07T00:07:55-06:00 |  sg-097c195400915da92                                         |  admin-lab  |
+|  RevokeSecurityGroupIngress   |  2026-12-07T00:07:53-06:00 |  sg-097c195400915da92                                         |  admin-lab  |
++-------------------------------+----------------------------+---------------------------------------------------------------+-------------+
+
+=== [Extra 3.1] Confirmacion de limite de solicitudes (HTTP 429) ===
+ req#1=401 req#2=401 req#3=401 req#4=401 req#5=401 req#6=401 req#7=401 req#8=401 req#9=401 req#10=401 req#11=401 req#12=401 req#13=401 req#14=401 req#15=401 req#16=401 req#17=401 req#18=401 req#19=401 req#20=429 -> Limite 429 confirmado!
+

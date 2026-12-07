@@ -1,0 +1,9 @@
+INSTANCE_ID=i-0caa51bb42f793cb6
+AMI_ID=ami-05ae021d2a6f8d5a2
+EC2_IP=3.12.149.24
+SAAS_DOMAIN=3-12-149-24.sslip.io
+SAAS_URL=https://3-12-149-24.sslip.io
+EC2_SG_ID=sg-0845346e7cd6b5d67
+RDS_SG_ID=sg-0a1f979e8b93b6f34
+SSH_ALLOWED_IP=187.188.41.218/32
+KEY_PATH=/home/juanm/.ssh/saas-ec2-key.pem

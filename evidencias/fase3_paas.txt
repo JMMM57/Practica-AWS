@@ -1,0 +1,18 @@
+APP_NAME=calculadora-entregas-paas
+ENV_NAME=calculadora-entregas-env
+SOLUTION_STACK=64bit Amazon Linux 2023 v4.14.5 running Python 3.15
+EB_URL=http://calculadora-entregas-env.eba-pmk7ihsi.us-east-2.elasticbeanstalk.com
+EB_INSTANCE_ID=i-041fa87cd5495c2ef
+EB_SG_ID=sg-097c195400915da92
+EB_ALLOWED_IP=187.188.41.218/32
+EB_BUCKET=elasticbeanstalk-us-east-2-440427555438
+V1_HEALTH={"status":"ok"}
+V1_CALC={"distance_km":600.0,"estimated_days":3,"rule":"v1.0: 1 dia base + 1 dia/400km + 1 dia si peso > 20kg","version":"v1.0","weight_kg":25.0}
+V1_INVALID={"error":"La distancia debe estar entre 1 y 5000 km.","version":"v1.0"}
+ (HTTP 400)
+V2_HEALTH={"status":"ok"}
+V2_CALC={"distance_km":600.0,"estimated_cost_mxn":330.0,"estimated_days":4,"express":false,"rule":"v2.0: manejo especial >20kg (+2 dias) + tarifa estimada + opcion expres","version":"v2.0","weight_kg":25.0}
+ROLLBACK_SECONDS=32
+V1_RESTORE_HEALTH={"status":"ok"}
+V1_RESTORE_CALC={"distance_km":600.0,"estimated_days":3,"rule":"v1.0: 1 dia base + 1 dia/400km + 1 dia si peso > 20kg","version":"v1.0","weight_kg":25.0}
+FINAL_HEALTH=Green
